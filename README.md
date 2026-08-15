@@ -1,7 +1,7 @@
 # Honcho Memory for Open WebUI
 
 [![Open WebUI Community](https://img.shields.io/badge/Open%20WebUI-Community%20listing-blue)](https://openwebui.com/posts/honcho_memory_for_owu_d51f2547)
-[![Version](https://img.shields.io/badge/version-0.6.2-green)](https://github.com/TuxLux40/honcho-owu/releases/tag/v0.6.2)
+[![Version](https://img.shields.io/badge/version-0.6.4-green)](https://github.com/TuxLux40/honcho-owu/releases/tag/v0.6.4)
 
 Open WebUI Function (`filter` type) that gives any model automatic long-term memory via
 [Honcho](https://honcho.dev) — the managed cloud, not a self-hosted instance you have to run
@@ -67,13 +67,44 @@ Two valves let you override that:
 
 ## Requirements
 
-Installs `honcho-ai>=2.1` automatically from the function's `requirements:` frontmatter when
-loaded. If your instance has `OFFLINE_MODE=true` or pip disabled, install manually into Open
-WebUI's venv:
+Install `honcho-ai>=2.1` **into Open WebUI's own Python** before enabling the function.
+v0.6.4 dropped the `requirements:` frontmatter on purpose.
 
+Open WebUI's plugin loader always runs `python -m pip install <requirements>` and **raises
+on any failure**. That error is shown as a red chat banner and the filter never loads.
+Common case: OWU installed via `uv tool install open-webui` — that venv has **no pip
+module**, so the auto-install fails even if `honcho-ai` is already present. Same after
+every `uv tool upgrade`, which rebuilds the venv and drops extras you didn't persist.
+
+### uv tool (most common breakage)
+
+```bash
+OWU_PY="$(dirname "$(readlink -f "$(command -v open-webui)")")/python"
+
+# 1. Install now (does not rebuild Open WebUI)
+uv pip install --python "$OWU_PY" 'honcho-ai>=2.1'
+
+# 2. Persist across upgrades — re-list EVERY extra you already use
+uv tool install open-webui --with honcho-ai --with rapidocr --with psycopg2-binary --with pgvector
 ```
-pip install 'honcho-ai>=2.1'
+
+Confirm extras survived:
+
+```bash
+grep honcho-ai ~/.local/share/uv/tools/open-webui/uv-receipt.toml
 ```
+
+Then restart Open WebUI.
+
+### venv / pip / Docker
+
+```bash
+# inside the same interpreter that runs `open-webui serve`
+python -m pip install 'honcho-ai>=2.1'
+```
+
+If the package is missing, chats show a `Honcho error: honcho-ai package not installed…`
+status chip instead of a fatal pip traceback.
 
 ## Links
 
@@ -86,6 +117,6 @@ pip install 'honcho-ai>=2.1'
 - Set Global to apply on every model, then use `excluded_model_ids` to skip specific ones
   (e.g. a model that already has its own memory layer) rather than manually re-enabling the
   filter per-model every time you add a new one.
-- The `requirements:` line intentionally avoids commas in the version spec — Open WebUI's
-  installer naively splits on `,`, so `honcho-ai>=2.1,<3` breaks into two invalid pip args.
-  Keep it a single comma-free spec.
+- Do **not** add a `requirements:` frontmatter line back. OWU splits that value on commas
+  *and* treats a failed `python -m pip install` as fatal for the whole chat. Preinstall
+  `honcho-ai` instead (see Requirements).

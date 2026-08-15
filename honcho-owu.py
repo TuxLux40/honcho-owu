@@ -1,13 +1,12 @@
 """
 title: Honcho Memory
 author: oliver
-version: 0.6.3
+version: 0.6.4
 description: Automatic long-term memory via MANAGED Honcho cloud (app.honcho.dev).
     Injects the user's representation before generation (inlet) and ingests each
     turn afterwards (outlet). Emits OWU status events so memory activity is visible
     in the chat (collapsible status chips), including a loud error chip if the
     honcho-ai package or API key is missing.
-requirements: honcho-ai>=2.1
 
 Quickstart: get a free API key at https://app.honcho.dev (Settings > API Keys), open this
 function's Valves and paste it into honcho_api_key. Everything else has a working default —
@@ -19,15 +18,12 @@ not hardcoded. Set peer_id_overrides to pin a specific OWU account to an existin
 peer (e.g. "ai@deroliver.me:oliver"). Set excluded_model_ids to skip specific models (e.g.
 an internal agent) while staying global. Type: filter -> set global to apply on every model.
 
-Requires the `honcho-ai` package. OWU normally auto-installs it from the requirements line
-above when this function loads. If your instance runs with OFFLINE_MODE=true or has pip
-disabled, that auto-install is skipped — install manually into OWU's venv:
-pip install 'honcho-ai>=2.1'. If missing, every recall/store now shows a visible
-"Honcho error: ..." chip in chat instead of silently doing nothing.
-
-Note: OWU's requirements-frontmatter installer (open_webui/utils/plugin.py) naively splits
-this line on commas, so a single spec like ">=2.1,<3" gets torn into two invalid pip args
-and fails. Keep this line comma-free (single lower-bound spec, or an exact == pin).
+Requires the `honcho-ai` package (>=2.1) preinstalled in Open WebUI's Python environment.
+This function deliberately has NO `requirements:` frontmatter. OWU's plugin loader always
+runs `python -m pip install …` for that line and *raises* on failure, which red-screens
+every chat. uv-tool / some Docker images ship without pip, so the install fails even when
+honcho-ai is already present. Install the SDK yourself (see README) — if it's missing,
+recall/store show a visible "Honcho error: …" chip instead of silently doing nothing.
 """
 
 from pydantic import BaseModel, Field
@@ -179,10 +175,11 @@ class Filter:
             from honcho import Honcho
         except ImportError:
             raise RuntimeError(
-                "honcho-ai package not installed. OWU normally auto-installs it from this "
-                "function's requirements line on load; if OFFLINE_MODE or pip is disabled "
-                "on your instance, install it manually into OWU's venv: "
-                "pip install 'honcho-ai>=2.1'"
+                "honcho-ai package not installed in Open WebUI's Python. "
+                "uv tool: uv pip install --python <owu-python> 'honcho-ai>=2.1' "
+                "and persist with: uv tool install open-webui --with honcho-ai "
+                "(re-pass every existing --with extra). "
+                "venv/docker: python -m pip install 'honcho-ai>=2.1' inside the OWU image."
             )
 
         api_key, base_url, environment, workspace_id = settings
