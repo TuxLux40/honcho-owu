@@ -1,7 +1,7 @@
 # Honcho Memory for Open WebUI
 
 [![Open WebUI Community](https://img.shields.io/badge/Open%20WebUI-Community%20listing-blue)](https://openwebui.com/posts/honcho_memory_for_owu_d51f2547)
-[![Version](https://img.shields.io/badge/version-0.6.4-green)](https://github.com/TuxLux40/honcho-owu/releases/tag/v0.6.4)
+[![Version](https://img.shields.io/badge/version-0.6.5-green)](https://github.com/TuxLux40/honcho-owu/releases/tag/v0.6.5)
 
 Open WebUI Function (`filter` type) that gives any model automatic long-term memory via
 [Honcho](https://honcho.dev) — the managed cloud, not a self-hosted instance you have to run
@@ -45,6 +45,16 @@ Two valves let you override that:
   a Honcho peer from another integration (CLI agent, etc.) and want OWU to write into the same
   one instead of creating a new one.
 
+## Temporary Chats
+
+By default (`respect_temporary_chats: true`), turning on Open WebUI's **Temporary Chat** mode
+turns this function into a no-op for that chat: `inlet` skips recall and `outlet` skips ingest,
+so nothing about an off-the-record conversation is ever read from or written to Honcho. This is
+detected from the chat id Open WebUI puts in the request (`temporary:...`, or the legacy
+`local`/`local:...` forms), so it works whether the toggle is switched on for the whole chat or
+only briefly. Set `respect_temporary_chats` to `false` if you want temporary chats to keep using
+memory like any other chat.
+
 ## Valves
 
 | Valve | Default | Purpose |
@@ -64,6 +74,7 @@ Two valves let you override that:
 | `show_status` | `true` | Show status chips in chat. |
 | `show_context_preview` | `true` | Include a short preview of recalled context in the status chip. |
 | `excluded_model_ids` | *(empty)* | Comma-separated model ids to skip even when this filter is global (e.g. an internal agent model). |
+| `respect_temporary_chats` | `true` | Skip memory entirely for Open WebUI Temporary Chats — nothing is recalled or stored for that turn. |
 
 ## Requirements
 

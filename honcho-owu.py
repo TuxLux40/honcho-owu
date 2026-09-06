@@ -1,7 +1,7 @@
 """
 title: Honcho Memory
 author: oliver
-version: 0.6.4
+version: 0.6.5
 description: Automatic long-term memory via MANAGED Honcho cloud (app.honcho.dev).
     Injects the user's representation before generation (inlet) and ingests each
     turn afterwards (outlet). Emits OWU status events so memory activity is visible
@@ -122,6 +122,12 @@ class Filter:
             default="",
             description="Comma-separated model ids to skip (e.g. the Hermes agent's model id), even when this filter is global.",
         )
+        respect_temporary_chats: bool = Field(
+            default=True,
+            description="Skip memory entirely for Open WebUI Temporary Chats: nothing is recalled from or "
+            "ingested into Honcho for the current turn. Turn off to have temporary chats behave like "
+            "normal ones.",
+        )
 
     def __init__(self):
         self.valves = self.Valves()
@@ -138,6 +144,14 @@ class Filter:
     def _excluded(self, body: dict) -> bool:
         excluded = {m.strip() for m in self.valves.excluded_model_ids.split(",") if m.strip()}
         return bool(excluded) and body.get("model") in excluded
+
+    def _is_temporary_chat(self, body: dict) -> bool:
+        metadata = body.get("metadata") or {}
+        chat_id = metadata.get("chat_id") or body.get("chat_id")
+        if not chat_id:
+            return False
+        # "local" (legacy exact id) / "local:" (legacy prefix) / "temporary:" (current prefix)
+        return chat_id == "local" or chat_id.startswith(("temporary:", "local:"))
 
     def _overrides(self) -> dict:
         out = {}
@@ -278,6 +292,8 @@ class Filter:
     ) -> dict:
         if not self.valves.inject_context or self._excluded(body):
             return body
+        if self.valves.respect_temporary_chats and self._is_temporary_chat(body):
+            return body
         try:
             messages = body.get("messages", [])
             if not messages:
@@ -323,6 +339,8 @@ class Filter:
         __event_emitter__: Optional[Callable[[dict], Awaitable[None]]] = None,
     ) -> dict:
         if not self.valves.auto_ingest or self._excluded(body):
+            return body
+        if self.valves.respect_temporary_chats and self._is_temporary_chat(body):
             return body
         try:
             messages = body.get("messages", [])
