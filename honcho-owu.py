@@ -1,7 +1,7 @@
 """
 title: Honcho Memory
 author: oliver
-version: 0.6.4
+version: 0.6.5
 description: Automatic long-term memory via MANAGED Honcho cloud (app.honcho.dev).
     Injects the user's representation before generation (inlet) and ingests each
     turn afterwards (outlet). Emits OWU status events so memory activity is visible
@@ -34,6 +34,35 @@ import asyncio
 
 def _sanitize(raw: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "_", raw or "") or "default"
+
+
+# Honcho rejects message content over 25000 chars (UnprocessableEntityError).
+# OWU's outlet often hands us the HTML dump of <details type="tool_calls"> /
+# reasoning blocks, not the visible answer — that blob easily exceeds the cap.
+_DETAILS_RE = re.compile(r"<details\b[^>]*>.*?</details>", re.DOTALL | re.IGNORECASE)
+_HONCHO_SAFE_MAX = 24000
+
+
+def _plain_for_honcho(raw) -> str:
+    if raw is None:
+        return ""
+    if isinstance(raw, list):
+        parts = []
+        for item in raw:
+            if isinstance(item, dict):
+                t = item.get("text") or item.get("content") or ""
+                if isinstance(t, str):
+                    parts.append(t)
+            elif isinstance(item, str):
+                parts.append(item)
+        raw = "\n".join(parts)
+    elif not isinstance(raw, str):
+        raw = str(raw)
+    text = _DETAILS_RE.sub("", raw)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    if len(text) > _HONCHO_SAFE_MAX:
+        text = text[:_HONCHO_SAFE_MAX] + "\n...[truncated]"
+    return text
 
 
 def _normalize_base_url(raw: str) -> Optional[str]:
@@ -257,9 +286,11 @@ class Filter:
                 ]
             )
             msgs = []
-            if user_text and user_text.strip():
+            user_text = _plain_for_honcho(user_text)
+            assistant_text = _plain_for_honcho(assistant_text)
+            if user_text:
                 msgs.append(me.message(user_text))
-            if assistant_text and assistant_text.strip():
+            if assistant_text:
                 msgs.append(agent.message(assistant_text))
             if msgs:
                 session.add_messages(msgs)

@@ -1,7 +1,7 @@
 # Honcho Memory for Open WebUI
 
 [![Open WebUI Community](https://img.shields.io/badge/Open%20WebUI-Community%20listing-blue)](https://openwebui.com/posts/honcho_memory_for_owu_d51f2547)
-[![Version](https://img.shields.io/badge/version-0.6.4-green)](https://github.com/TuxLux40/honcho-owu/releases/tag/v0.6.4)
+[![Version](https://img.shields.io/badge/version-0.6.5-green)](https://github.com/TuxLux40/honcho-owu/releases/tag/v0.6.5)
 
 Open WebUI Function (`filter` type) that gives any model automatic long-term memory via
 [Honcho](https://honcho.dev) — the managed cloud, not a self-hosted instance you have to run
@@ -120,3 +120,5 @@ status chip instead of a fatal pip traceback.
 - Do **not** add a `requirements:` frontmatter line back. OWU splits that value on commas
   *and* treats a failed `python -m pip install` as fatal for the whole chat. Preinstall
   `honcho-ai` instead (see Requirements).
+- v0.6.5: strip OWU `<details>` tool/reasoning dumps and cap ingest at 24k chars so
+  Honcho's 25k message limit does not 422 the store step.
